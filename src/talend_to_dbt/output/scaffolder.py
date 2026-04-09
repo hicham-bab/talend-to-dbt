@@ -9,12 +9,9 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Callable, Optional
 
-import anthropic
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from ..extraction.models import TalendProject
-from ..generation.claude_rewriter import ClaudeRewriter
-from ..generation.claude_schema import ClaudeSchemaWriter
 from ..generation.context_builder import ContextBuilder
 from ..generation.rule_based_rewriter import generate_schema_yaml, rewrite_to_dbt
 from ..graph.models import ClassifiedDAG, ClassifiedNode
@@ -56,9 +53,18 @@ class ProjectScaffolder:
 
         self.use_claude = bool(api_key) and not agent_mode
         if self.use_claude:
-            client = anthropic.Anthropic(api_key=api_key)
-            self.rewriter = ClaudeRewriter(client, model=model)
-            self.schema_writer = ClaudeSchemaWriter(client, model=model)
+            try:
+                import anthropic
+                from ..generation.claude_rewriter import ClaudeRewriter
+                from ..generation.claude_schema import ClaudeSchemaWriter
+                client = anthropic.Anthropic(api_key=api_key)
+                self.rewriter = ClaudeRewriter(client, model=model)
+                self.schema_writer = ClaudeSchemaWriter(client, model=model)
+            except ImportError:
+                logger.warning("anthropic package not installed, falling back to rule-based")
+                self.use_claude = False
+                self.rewriter = None
+                self.schema_writer = None
         else:
             self.rewriter = None
             self.schema_writer = None
