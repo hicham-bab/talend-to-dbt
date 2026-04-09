@@ -58,6 +58,9 @@ def main(
     cost_report: bool = typer.Option(
         True, "--cost-report/--no-cost-report", help="Generate cost comparison report"
     ),
+    agent: bool = typer.Option(
+        False, "--agent", help="Agent mode: generate rule-based + output tasks for Claude Code session"
+    ),
     validate: bool = typer.Option(
         True, "--validate/--no-validate", help="Run dbt parse after generation"
     ),
@@ -70,7 +73,9 @@ def main(
         logging.getLogger().setLevel(logging.INFO)
 
     key = api_key or os.environ.get("ANTHROPIC_API_KEY", "")
-    if not key:
+    if agent:
+        key = ""  # Agent mode: rule-based + tasks output for parent session
+    elif not key:
         console.print("[yellow]No API key set.[/yellow] Using rule-based generation (no Claude).")
         console.print("Set ANTHROPIC_API_KEY or use --api-key for Claude-powered output.\n")
 
@@ -89,7 +94,8 @@ def main(
     console.print(f"Input:    {input_dir}")
     console.print(f"Output:   {output}")
     console.print(f"Platform: {platform}")
-    console.print(f"Mode:     {'Claude-powered' if key else 'Rule-based'}")
+    mode_str = "Agent (rule-based + tasks for Claude Code)" if agent else ("Claude-powered" if key else "Rule-based")
+    console.print(f"Mode:     {mode_str}")
     console.print()
 
     with Progress(
@@ -158,6 +164,7 @@ def main(
         api_key=key,
         project_name=project_name,
         model=model,
+        agent_mode=agent,
     )
 
     asyncio.run(scaffolder.scaffold(progress_cb=on_progress))

@@ -62,7 +62,10 @@ class PlatformAdapter(ABC):
         }
 
     def adapt_sql(self, sql: str) -> str:
-        """Post-process generated SQL for platform compatibility. Override if needed."""
+        """Post-process generated SQL for Fusion + platform compatibility."""
+        import re
+        # Fusion conformance: replace :: cast syntax with cast() function
+        sql = re.sub(r"(\w+)::(\w+)", r"cast(\1 as \2)", sql)
         return sql
 
     def talend_to_generic(self, talend_type: str) -> str:
