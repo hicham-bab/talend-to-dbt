@@ -42,16 +42,19 @@ class ProjectScaffolder:
         api_key: str = "",
         project_name: Optional[str] = None,
         model: str = "claude-sonnet-4-6",
+        agent_mode: bool = False,
     ):
         self.dag = dag
         self.project = project
         self.output_dir = Path(output_dir)
         self.adapter = adapter
+        self.agent_mode = agent_mode
+        self.agent_tasks: list[dict] = []
         self.project_name = project_name or re.sub(
             r"[^a-z0-9_]", "_", project.name.lower()
         )
 
-        self.use_claude = bool(api_key)
+        self.use_claude = bool(api_key) and not agent_mode
         if self.use_claude:
             client = anthropic.Anthropic(api_key=api_key)
             self.rewriter = ClaudeRewriter(client, model=model)
@@ -117,6 +120,11 @@ class ProjectScaffolder:
                 # Apply platform adaptation
                 dbt_sql = self.adapter.adapt_sql(dbt_sql)
 
+                # In agent mode, collect enhancement tasks for parent session
+                if self.agent_mode:
+                    from .._agent_tasks import collect_agent_tasks
+                    collect_agent_tasks(self.agent_tasks, ctx, node, dbt_sql)
+
                 self._write_model(node, dbt_sql)
                 emit(f"  Done: {node.dbt_model_name}")
                 return schema_yaml
@@ -126,8 +134,33 @@ class ProjectScaffolder:
         schema_entries.extend(r for r in results if r)
 
         self._write_schema_yml(schema_entries)
+
+        # In agent mode, write tasks file for parent Claude session
+        if self.agent_mode and self.agent_tasks:
+            self._write_agent_tasks()
+            emit(f"Agent tasks written ({len(self.agent_tasks)} models to enhance)")
+
         emit(f"Project written to {self.output_dir}")
         return self.output_dir
+
+    def _write_agent_tasks(self):
+        """Write enhancement tasks for the parent Claude session."""
+        import json
+
+        tasks_data = {
+            "description": "Enhancement tasks for Claude Code agent session",
+            "project_dir": str(self.output_dir),
+            "total_models": len(self.agent_tasks),
+            "instructions": (
+                "For each task below, read the current SQL file, improve it using the "
+                "talend_logic context, and write the enhanced SQL back. Then update "
+                "_schema.yml with richer descriptions and tests."
+            ),
+            "tasks": self.agent_tasks,
+        }
+        tasks_file = self.output_dir / ".agent_tasks.json"
+        tasks_file.write_text(json.dumps(tasks_data, indent=2))
+
 
     def _create_directories(self):
         for subdir in [

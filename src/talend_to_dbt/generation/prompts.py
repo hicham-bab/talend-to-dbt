@@ -40,6 +40,10 @@ Rules:
 6. Use meaningful CTE names.
 7. Do NOT include CREATE TABLE, CREATE VIEW, or INSERT INTO.
 8. Output ONLY the dbt SQL. No markdown fences, no explanations.
+9. IMPORTANT — dbt Fusion conformance:
+   - Use cast() function only, NEVER use :: cast syntax (e.g. cast(x as integer), NOT x::integer)
+   - Use only standard SQL functions (no platform-specific syntax)
+   - Use coalesce() instead of ifnull() or nvl()
 """
 
 REWRITER_USER = """\
@@ -77,6 +81,7 @@ Fix the SQL and output ONLY the corrected dbt SQL.
 
 SCHEMA_WRITER_SYSTEM = """\
 You are a dbt documentation expert. Generate a schema.yml entry for a dbt model.
+The output must be dbt Fusion conformant.
 
 Rules:
 1. Output ONLY valid YAML — no markdown fences, no explanations.
@@ -89,6 +94,14 @@ Rules:
    - relationships test for foreign key columns when the referenced model is known.
 5. Use snake_case throughout.
 6. Do NOT include a "version:" key at the top.
+7. IMPORTANT — dbt Fusion test format: parameterized tests MUST use "arguments:" key:
+   - accepted_values:
+       arguments:
+         values: ['active', 'inactive']
+   - relationships:
+       arguments:
+         to: ref('other_model')
+         field: column_name
 """
 
 SCHEMA_WRITER_USER = """\
