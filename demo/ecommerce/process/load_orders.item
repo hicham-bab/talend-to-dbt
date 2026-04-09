@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<talendfile:ProcessType xmlns:talendfile="platform:/resource/org.talend.model/model/TalendFile.xsd"
+    name="load_orders">
+
+  <context name="Default">
+    <contextParameter name="db_host" type="id_String" value="localhost"/>
+    <contextParameter name="db_name" type="id_String" value="ecommerce"/>
+  </context>
+
+  <!-- Source: raw_orders -->
+  <node componentName="tPostgresqlInput" uniqueName="tPostgresqlInput_1">
+    <elementParameter name="LABEL" value="Read Raw Orders"/>
+    <elementParameter name="SCHEMA_DB" value="public"/>
+    <elementParameter name="TABLENAME" value="raw_orders"/>
+    <metadata name="tPostgresqlInput_1" connector="FLOW">
+      <column name="order_id" type="id_Integer" key="true" nullable="false"/>
+      <column name="customer_id" type="id_Integer" nullable="false"/>
+      <column name="order_date" type="id_Date" nullable="false"/>
+      <column name="status" type="id_String" length="20" nullable="false"/>
+      <column name="total_amount" type="id_BigDecimal" length="18" precision="2" nullable="false"/>
+    </metadata>
+  </node>
+
+  <!-- Source: raw_order_items -->
+  <node componentName="tPostgresqlInput" uniqueName="tPostgresqlInput_2">
+    <elementParameter name="LABEL" value="Read Order Items"/>
+    <elementParameter name="SCHEMA_DB" value="public"/>
+    <elementParameter name="TABLENAME" value="raw_order_items"/>
+    <metadata name="tPostgresqlInput_2" connector="FLOW">
+      <column name="item_id" type="id_Integer" key="true" nullable="false"/>
+      <column name="order_id" type="id_Integer" nullable="false"/>
+      <column name="product_id" type="id_Integer" nullable="false"/>
+      <column name="quantity" type="id_Integer" nullable="false"/>
+      <column name="unit_price" type="id_BigDecimal" length="18" precision="2" nullable="false"/>
+    </metadata>
+  </node>
+
+  <!-- tMap: Join orders + items + compute line total -->
+  <node componentName="tMap" uniqueName="tMap_1">
+    <elementParameter name="LABEL" value="Enrich Orders"/>
+    <elementParameter name="JOIN_MODEL" value="LEFT_OUTER"/>
+    <metadata name="tMap_1" connector="FLOW">
+      <column name="order_id" type="id_Integer" key="true" nullable="false"/>
+      <column name="customer_id" type="id_Integer" nullable="false"/>
+      <column name="order_date" type="id_Date" nullable="false"/>
+      <column name="status" type="id_String" length="20" nullable="false"/>
+      <column name="total_amount" type="id_BigDecimal" length="18" precision="2" nullable="false"/>
+      <column name="item_count" type="id_Integer" nullable="true"/>
+    </metadata>
+    <nodeData>
+      <inputTables name="orders"/>
+      <inputTables name="items" lookupMode="LOAD_ONCE">
+        <mapperTableEntries name="order_id" expression="orders.order_id"/>
+      </inputTables>
+      <outputTables name="enriched_orders">
+        <mapperTableEntries name="order_id" expression="orders.order_id" type="id_Integer"/>
+        <mapperTableEntries name="customer_id" expression="orders.customer_id" type="id_Integer"/>
+        <mapperTableEntries name="order_date" expression="orders.order_date" type="id_Date"/>
+        <mapperTableEntries name="status" expression="orders.status" type="id_String"/>
+        <mapperTableEntries name="total_amount" expression="orders.total_amount" type="id_BigDecimal"/>
+        <mapperTableEntries name="item_count" expression="items.quantity" type="id_Integer"/>
+      </outputTables>
+    </nodeData>
+  </node>
+
+  <!-- tAggregateRow: Customer order summary -->
+  <node componentName="tAggregateRow" uniqueName="tAggregateRow_1">
+    <elementParameter name="LABEL" value="Customer Summary"/>
+    <elementParameter name="GROUP_BY" value="customer_id"/>
+    <elementParameter name="OPERATIONS.INPUT_COLUMN.0" value="&quot;total_amount&quot;"/>
+    <elementParameter name="OPERATIONS.FUNCTION.0" value="&quot;SUM&quot;"/>
+    <elementParameter name="OPERATIONS.OUTPUT_COLUMN.0" value="&quot;lifetime_value&quot;"/>
+    <elementParameter name="OPERATIONS.INPUT_COLUMN.1" value="&quot;order_id&quot;"/>
+    <elementParameter name="OPERATIONS.FUNCTION.1" value="&quot;COUNT&quot;"/>
+    <elementParameter name="OPERATIONS.OUTPUT_COLUMN.1" value="&quot;order_count&quot;"/>
+    <metadata name="tAggregateRow_1" connector="FLOW">
+      <column name="customer_id" type="id_Integer" key="true" nullable="false"/>
+      <column name="lifetime_value" type="id_BigDecimal" length="18" precision="2" nullable="false"/>
+      <column name="order_count" type="id_Integer" nullable="false"/>
+    </metadata>
+  </node>
+
+  <!-- Output: fct_orders -->
+  <node componentName="tPostgresqlOutput" uniqueName="tPostgresqlOutput_1">
+    <elementParameter name="LABEL" value="Write fct_orders"/>
+    <elementParameter name="SCHEMA_DB" value="analytics"/>
+    <elementParameter name="TABLENAME" value="fct_orders"/>
+    <metadata name="tPostgresqlOutput_1" connector="FLOW">
+      <column name="order_id" type="id_Integer" key="true" nullable="false"/>
+      <column name="customer_id" type="id_Integer" nullable="false"/>
+      <column name="order_date" type="id_Date" nullable="false"/>
+      <column name="status" type="id_String" length="20" nullable="false"/>
+      <column name="total_amount" type="id_BigDecimal" length="18" precision="2" nullable="false"/>
+      <column name="item_count" type="id_Integer" nullable="true"/>
+    </metadata>
+  </node>
+
+  <!-- Output: fct_customer_orders -->
+  <node componentName="tPostgresqlOutput" uniqueName="tPostgresqlOutput_2">
+    <elementParameter name="LABEL" value="Write Customer Summary"/>
+    <elementParameter name="SCHEMA_DB" value="analytics"/>
+    <elementParameter name="TABLENAME" value="fct_customer_orders"/>
+    <metadata name="tPostgresqlOutput_2" connector="FLOW">
+      <column name="customer_id" type="id_Integer" key="true" nullable="false"/>
+      <column name="lifetime_value" type="id_BigDecimal" length="18" precision="2" nullable="false"/>
+      <column name="order_count" type="id_Integer" nullable="false"/>
+    </metadata>
+  </node>
+
+  <!-- Connections -->
+  <connection connectorName="FLOW" label="orders" source="tPostgresqlInput_1" target="tMap_1"/>
+  <connection connectorName="LOOKUP" label="items" source="tPostgresqlInput_2" target="tMap_1"/>
+  <connection connectorName="FLOW" label="enriched" source="tMap_1" target="tPostgresqlOutput_1"/>
+  <connection connectorName="FLOW" label="to_agg" source="tMap_1" target="tAggregateRow_1"/>
+  <connection connectorName="FLOW" label="summary" source="tAggregateRow_1" target="tPostgresqlOutput_2"/>
+
+  <!-- Process flow: run after load_customers -->
+  <connection connectorName="ON_SUBJOB_OK" label="after_customers" source="tPostgresqlOutput_1" target="tAggregateRow_1"/>
+
+</talendfile:ProcessType>

@@ -1,0 +1,25 @@
+version: 2
+
+sources:
+{% for schema_name, tables in sources_by_schema.items() %}
+  - name: {{ schema_name }}
+    schema: {{ schema_name }}
+    description: "Source tables from {{ schema_name }} schema (migrated from Talend)"
+    tables:
+{% for table in tables %}
+      - name: {{ table.table_name }}
+        description: "Raw table: {{ table.table_name }}"
+{% if table.columns %}
+        columns:
+{% for col in table.columns %}
+          - name: {{ col.name }}
+            description: "{{ col.type }}"
+{% if col.is_pk %}
+            tests:
+              - not_null
+              - unique
+{% endif %}
+{% endfor %}
+{% endif %}
+{% endfor %}
+{% endfor %}

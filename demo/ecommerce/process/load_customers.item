@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<talendfile:ProcessType xmlns:talendfile="platform:/resource/org.talend.model/model/TalendFile.xsd"
+    name="load_customers">
+
+  <!-- Context variables -->
+  <context name="Default">
+    <contextParameter name="db_host" type="id_String" value="localhost"/>
+    <contextParameter name="db_port" type="id_String" value="5432"/>
+    <contextParameter name="db_name" type="id_String" value="ecommerce"/>
+    <contextParameter name="db_user" type="id_String" value="etl_user"/>
+    <contextParameter name="db_password" type="id_String" value="secret" promptNeeded="true"/>
+  </context>
+
+  <!-- Component: Read from source customers table -->
+  <node componentName="tPostgresqlInput" uniqueName="tPostgresqlInput_1">
+    <elementParameter name="LABEL" value="Read Raw Customers"/>
+    <elementParameter name="CONNECTION" value="context.db_host"/>
+    <elementParameter name="SCHEMA_DB" value="public"/>
+    <elementParameter name="TABLENAME" value="raw_customers"/>
+    <elementParameter name="QUERY" value="SELECT customer_id, first_name, last_name, email, phone, created_at, status, country_code FROM public.raw_customers"/>
+    <metadata name="tPostgresqlInput_1" connector="FLOW">
+      <column name="customer_id" type="id_Integer" key="true" nullable="false"/>
+      <column name="first_name" type="id_String" length="100" nullable="false"/>
+      <column name="last_name" type="id_String" length="100" nullable="false"/>
+      <column name="email" type="id_String" length="255" nullable="false"/>
+      <column name="phone" type="id_String" length="50" nullable="true"/>
+      <column name="created_at" type="id_Date" nullable="false"/>
+      <column name="status" type="id_String" length="20" nullable="false"/>
+      <column name="country_code" type="id_String" length="3" nullable="true"/>
+    </metadata>
+  </node>
+
+  <!-- Component: Filter active customers -->
+  <node componentName="tFilterRow" uniqueName="tFilterRow_1">
+    <elementParameter name="LABEL" value="Filter Active"/>
+    <elementParameter name="CONDITION" value="row1.status.equals(&quot;active&quot;) || row1.status.equals(&quot;premium&quot;)"/>
+    <metadata name="tFilterRow_1" connector="FLOW">
+      <column name="customer_id" type="id_Integer" key="true" nullable="false"/>
+      <column name="first_name" type="id_String" length="100" nullable="false"/>
+      <column name="last_name" type="id_String" length="100" nullable="false"/>
+      <column name="email" type="id_String" length="255" nullable="false"/>
+      <column name="phone" type="id_String" length="50" nullable="true"/>
+      <column name="created_at" type="id_Date" nullable="false"/>
+      <column name="status" type="id_String" length="20" nullable="false"/>
+      <column name="country_code" type="id_String" length="3" nullable="true"/>
+    </metadata>
+  </node>
+
+  <!-- Component: tMap - Enrich customers with full name and clean data -->
+  <node componentName="tMap" uniqueName="tMap_1">
+    <elementParameter name="LABEL" value="Clean and Enrich"/>
+    <metadata name="tMap_1" connector="FLOW">
+      <column name="customer_id" type="id_Integer" key="true" nullable="false"/>
+      <column name="full_name" type="id_String" length="200" nullable="false"/>
+      <column name="email" type="id_String" length="255" nullable="false"/>
+      <column name="phone" type="id_String" length="50" nullable="true"/>
+      <column name="signup_date" type="id_Date" nullable="false"/>
+      <column name="status" type="id_String" length="20" nullable="false"/>
+      <column name="country_code" type="id_String" length="3" nullable="true"/>
+      <column name="is_premium" type="id_Boolean" nullable="false"/>
+    </metadata>
+    <nodeData>
+      <inputTables name="row1"/>
+      <outputTables name="out1">
+        <mapperTableEntries name="customer_id" expression="row1.customer_id" type="id_Integer"/>
+        <mapperTableEntries name="full_name" expression="StringHandling.TRIM(row1.first_name) + &quot; &quot; + StringHandling.TRIM(row1.last_name)" type="id_String"/>
+        <mapperTableEntries name="email" expression="StringHandling.DOWNCASE(row1.email)" type="id_String"/>
+        <mapperTableEntries name="phone" expression="row1.phone" type="id_String"/>
+        <mapperTableEntries name="signup_date" expression="row1.created_at" type="id_Date"/>
+        <mapperTableEntries name="status" expression="row1.status" type="id_String"/>
+        <mapperTableEntries name="country_code" expression="StringHandling.UPCASE(row1.country_code)" type="id_String"/>
+        <mapperTableEntries name="is_premium" expression="row1.status.equals(&quot;premium&quot;)" type="id_Boolean"/>
+      </outputTables>
+    </nodeData>
+  </node>
+
+  <!-- Component: Write to dim_customers -->
+  <node componentName="tPostgresqlOutput" uniqueName="tPostgresqlOutput_1">
+    <elementParameter name="LABEL" value="Write dim_customers"/>
+    <elementParameter name="CONNECTION" value="context.db_host"/>
+    <elementParameter name="SCHEMA_DB" value="analytics"/>
+    <elementParameter name="TABLENAME" value="dim_customers"/>
+    <metadata name="tPostgresqlOutput_1" connector="FLOW">
+      <column name="customer_id" type="id_Integer" key="true" nullable="false"/>
+      <column name="full_name" type="id_String" length="200" nullable="false"/>
+      <column name="email" type="id_String" length="255" nullable="false"/>
+      <column name="phone" type="id_String" length="50" nullable="true"/>
+      <column name="signup_date" type="id_Date" nullable="false"/>
+      <column name="status" type="id_String" length="20" nullable="false"/>
+      <column name="country_code" type="id_String" length="3" nullable="true"/>
+      <column name="is_premium" type="id_Boolean" nullable="false"/>
+    </metadata>
+  </node>
+
+  <!-- Connections (data flow) -->
+  <connection connectorName="FLOW" label="row1" source="tPostgresqlInput_1" target="tFilterRow_1"/>
+  <connection connectorName="FLOW" label="filtered" source="tFilterRow_1" target="tMap_1"/>
+  <connection connectorName="FLOW" label="enriched" source="tMap_1" target="tPostgresqlOutput_1"/>
+
+</talendfile:ProcessType>

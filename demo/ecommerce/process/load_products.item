@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<talendfile:ProcessType xmlns:talendfile="platform:/resource/org.talend.model/model/TalendFile.xsd"
+    name="load_products">
+
+  <!-- Source: raw_products -->
+  <node componentName="tPostgresqlInput" uniqueName="tPostgresqlInput_1">
+    <elementParameter name="LABEL" value="Read Products"/>
+    <elementParameter name="SCHEMA_DB" value="public"/>
+    <elementParameter name="TABLENAME" value="raw_products"/>
+    <metadata name="tPostgresqlInput_1" connector="FLOW">
+      <column name="product_id" type="id_Integer" key="true" nullable="false"/>
+      <column name="product_name" type="id_String" length="200" nullable="false"/>
+      <column name="category" type="id_String" length="100" nullable="true"/>
+      <column name="price" type="id_BigDecimal" length="18" precision="2" nullable="false"/>
+      <column name="created_at" type="id_Date" nullable="false"/>
+    </metadata>
+  </node>
+
+  <!-- Dedup: Remove duplicate products -->
+  <node componentName="tUniqRow" uniqueName="tUniqRow_1">
+    <elementParameter name="LABEL" value="Deduplicate"/>
+    <elementParameter name="KEY_ATTRIBUTE" value="product_id"/>
+    <metadata name="tUniqRow_1" connector="FLOW">
+      <column name="product_id" type="id_Integer" key="true" nullable="false"/>
+      <column name="product_name" type="id_String" length="200" nullable="false"/>
+      <column name="category" type="id_String" length="100" nullable="true"/>
+      <column name="price" type="id_BigDecimal" length="18" precision="2" nullable="false"/>
+      <column name="created_at" type="id_Date" nullable="false"/>
+    </metadata>
+  </node>
+
+  <!-- Output: dim_products -->
+  <node componentName="tPostgresqlOutput" uniqueName="tPostgresqlOutput_1">
+    <elementParameter name="LABEL" value="Write dim_products"/>
+    <elementParameter name="SCHEMA_DB" value="analytics"/>
+    <elementParameter name="TABLENAME" value="dim_products"/>
+    <metadata name="tPostgresqlOutput_1" connector="FLOW">
+      <column name="product_id" type="id_Integer" key="true" nullable="false"/>
+      <column name="product_name" type="id_String" length="200" nullable="false"/>
+      <column name="category" type="id_String" length="100" nullable="true"/>
+      <column name="price" type="id_BigDecimal" length="18" precision="2" nullable="false"/>
+      <column name="created_at" type="id_Date" nullable="false"/>
+    </metadata>
+  </node>
+
+  <!-- Connections -->
+  <connection connectorName="FLOW" label="row1" source="tPostgresqlInput_1" target="tUniqRow_1"/>
+  <connection connectorName="FLOW" label="unique" source="tUniqRow_1" target="tPostgresqlOutput_1"/>
+
+</talendfile:ProcessType>

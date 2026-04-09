@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+test_output*/
+.venv/
+.env
+target/
+dbt_packages/

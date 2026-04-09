@@ -1,0 +1,4 @@
+projects:
+{% for project in upstream_projects %}
+  - name: {{ project }}
+{% endfor %}
